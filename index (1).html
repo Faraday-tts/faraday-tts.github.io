@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kokoro Narration Generator</title>
+<style>
+:root{
+  --bg:#0f141c; --panel:#161d28; --panel2:#1d2633; --border:#2a3647;
+  --text:#e6edf5; --muted:#8b9bb0; --accent:#5aa9ff; --accent2:#3d8bfd;
+  --good:#3ddc97; --bad:#ff6b6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding:28px 16px 60px}
+.wrap{max-width:980px;margin:0 auto}
+h1{font-size:24px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 22px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{font-size:13px;margin:0 0 14px;color:var(--accent);font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;
+  text-transform:uppercase;letter-spacing:.06em}
+select,input[type=number],input[type=text],textarea{
+  width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:9px 10px;font:inherit}
+textarea{resize:vertical;min-height:170px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.55}
+textarea.small{min-height:70px}
+select:focus,textarea:focus,input:focus{outline:2px solid var(--accent);border-color:transparent}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);
+  text-transform:none;letter-spacing:0;margin:0}
+.check input{width:auto;accent-color:var(--accent)}
+button{background:var(--accent);color:#08111c;border:none;border-radius:9px;
+  padding:11px 22px;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);font-weight:600}
+button.small{padding:8px 14px;font-size:13px}
+.status{font-size:13px;color:var(--muted);margin-top:12px;min-height:20px;flex-basis:100%}
+.status.err{color:var(--bad)}
+.status.ok{color:var(--good)}
+.bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar>i{display:block;height:100%;width:0;
+  background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .18s}
+.warn{background:rgba(90,169,255,.08);border:1px solid rgba(90,169,255,.3);
+  color:#bcd9ff;border-radius:9px;padding:12px 14px;font-size:13.5px;margin-bottom:16px}
+.note{font-size:12.5px;color:var(--muted);margin-top:8px}
+.item{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel2);
+  border:1px solid var(--border);border-radius:9px;margin-bottom:8px}
+.item .name{font-family:ui-monospace,monospace;font-size:12.5px;flex:0 0 230px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.item audio{flex:1;height:36px;min-width:0}
+.item a{color:var(--accent);font-size:12px;text-decoration:none;flex:0 0 auto}
+.item a:hover{text-decoration:underline}
+.item.full{border-color:var(--accent);background:rgba(90,169,255,.07)}
+.item.full .name{color:var(--text);font-weight:700}
+@media(max-width:640px){
+  body{padding:18px 12px 50px}
+  .item{flex-wrap:wrap}
+  .item .name{flex-basis:100%}
+  .item audio{flex:1 1 100%}
+  button{flex:1 1 auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kokoro narration generator</h1>
+  <p class="sub">Runs in your browser. No Python, no upload. The first run downloads the model (about 90&nbsp;MB), so use Wi-Fi.</p>
+
+  <div class="warn">
+    <strong>Note:</strong> open this page from its hosted https address (for example GitHub Pages).
+    It will not work from a downloaded file or inside the Claude app. Keep the screen on while it generates.
+  </div>
+
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="grid">
+      <div>
+        <label for="voice">Voice</label>
+        <select id="voice">
+          <optgroup label="US English: Male">
+            <option value="am_michael" selected>am_michael</option>
+            <option value="am_fenrir">am_fenrir</option>
+            <option value="am_onyx">am_onyx</option>
+            <option value="am_puck">am_puck</option>
+            <option value="am_adam">am_adam</option>
+            <option value="am_echo">am_echo</option>
+            <option value="am_eric">am_eric</option>
+            <option value="am_liam">am_liam</option>
+            <option value="am_santa">am_santa</option>
+          </optgroup>
+          <optgroup label="US English: Female">
+            <option value="af_heart">af_heart</option>
+            <option value="af_alloy">af_alloy</option>
+            <option value="af_aoede">af_aoede</option>
+            <option value="af_bella">af_bella</option>
+            <option value="af_jessica">af_jessica</option>
+            <option value="af_kore">af_kore</option>
+            <option value="af_nicole">af_nicole</option>
+            <option value="af_nova">af_nova</option>
+            <option value="af_river">af_river</option>
+            <option value="af_sarah">af_sarah</option>
+            <option value="af_sky">af_sky</option>
+          </optgroup>
+          <optgroup label="UK English: Male">
+            <option value="bm_daniel">bm_daniel</option>
+            <option value="bm_fable">bm_fable</option>
+            <option value="bm_george">bm_george</option>
+            <option value="bm_lewis">bm_lewis</option>
+          </optgroup>
+          <optgroup label="UK English: Female">
+            <option value="bf_alice">bf_alice</option>
+            <option value="bf_emma">bf_emma</option>
+            <option value="bf_isabella">bf_isabella</option>
+            <option value="bf_lily">bf_lily</option>
+          </optgroup>
+        </select>
+      </div>
+      <div>
+        <label for="speed">Speed</label>
+        <input id="speed" type="number" step="0.05" min="0.5" max="1.5" value="0.95" />
+      </div>
+      <div>
+        <label for="paraPause">Paragraph pause (s)</label>
+        <input id="paraPause" type="number" step="0.1" min="0" max="5" value="0.6" />
+      </div>
+      <div>
+        <label for="sentPause">Sentence pause (s)</label>
+        <input id="sentPause" type="number" step="0.05" min="0" max="2" value="0.15" />
+      </div>
+      <div>
+        <label for="quality">Model quality</label>
+        <select id="quality">
+          <option value="q8" selected>Q8: small and fast</option>
+          <option value="fp32">FP32: best quality (big download)</option>
+        </select>
+      </div>
+      <div>
+        <label for="device">Device</label>
+        <select id="device">
+          <option value="auto" selected>Auto (WASM, most reliable)</option>
+          <option value="webgpu">WebGPU (faster, may fail)</option>
+          <option value="wasm">WASM</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <label class="check"><input id="preview" type="checkbox" /> Preview only (first paragraph)</label>
+      <label class="check"><input id="autoDl" type="checkbox" checked /> Auto-download ZIP when done</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Script</h2>
+    <textarea id="script">Title: What If Our Sun Became a Red Giant
+
+Paste your full script here.
+
+Leave a blank line wherever you want a new clip and a longer pause.</textarea>
+    <p class="note">A first line starting with <code>Title:</code> is used as the file name and is not spoken.
+      Blank lines split the script into separate clips.</p>
+  </div>
+
+  <div class="card">
+    <h2>Pronunciations</h2>
+    <textarea id="pron" class="small" placeholder="Korvane=Kor-vane
+Ceres=Sair-eez"></textarea>
+    <p class="note">One per line, <code>word=how it sounds</code>. Not case-sensitive. Optional.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="go">Generate narration</button>
+      <button id="cancel" class="ghost" disabled>Cancel</button>
+      <span id="status" class="status"></span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+
+  <div class="card" id="resultsCard" style="display:none">
+    <h2>Results</h2>
+    <div id="results"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="zipBtn" class="small">Download all as ZIP</button>
+      <span id="totalInfo" class="note"></span>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const SR = 24000;
+const MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
+const $ = (id) => document.getElementById(id);
+
+let tts = null, ttsKey = "";
+let cancelRequested = false;
+let currentUrls = [];
+let currentZipBlob = null;
+let currentSlug = "narration";
+let wakeLock = null;
+
+/* ---------- libraries (loaded on demand, with a backup source) ---------- */
+
+async function importFirst(urls){
+  let last;
+  for (const u of urls){
+    try { return await import(u); }
+    catch (e){ console.warn("Import failed:", u, e); last = e; }
+  }
+  throw last;
+}
+
+async function getKokoro(){
+  const m = await importFirst([
+    "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm",
+    "https://esm.sh/kokoro-js@1.2.1"
+  ]);
+  return m.KokoroTTS;
+}
+
+async function getJSZip(){
+  const m = await importFirst([
+    "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm",
+    "https://esm.sh/jszip@3.10.1"
+  ]);
+  return m.default;
+}
+
+/* ---------- text helpers ---------- */
+
+// words ending in a period that do NOT end a sentence
+const ABBREV = /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|Fig|Vol)\.$/;
+
+function escapeRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+function parsePron(str){
+  const map = [];
+  for (const line of str.split(/\r?\n/)){
+    const i = line.indexOf("=");
+    if (i > 0){
+      const from = line.slice(0, i).trim();
+      const to = line.slice(i + 1).trim();
+      if (from && to) map.push([from, to]);
+    }
+  }
+  return map;
+}
+
+function cleanText(text, pronMap){
+  text = text.replace(/(\d)\s*[–—]\s*(\d)/g, "$1 to $2");   // 10–20 -> "10 to 20"
+  text = text.replace(/\s*[—–]\s*/g, ", ");
+  text = text.replace(/…/g, "...");
+  text = text.replace(/[“”]/g, '"').replace(/[’‘]/g, "'");
+  text = text.replace(/[*_#`]+/g, "");
+  for (const [from, to] of pronMap){
+    text = text.replace(new RegExp("\\b" + escapeRe(from) + "\\b", "gi"), to);
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function splitSentences(text){
+  const raw = text.split(/(?<=[.!?])\s+/);
+  const out = [];
+  for (const s of raw){
+    if (out.length && ABBREV.test(out[out.length - 1])) out[out.length - 1] += " " + s;
+    else out.push(s);
+  }
+  return out.map(s => s.trim()).filter(Boolean);
+}
+
+// keep chunks short enough for Kokoro's length limit
+function wrapLong(s, max = 350){
+  if (s.length <= max) return [s];
+  const parts = [];
+  let cur = "";
+  for (const piece of s.split(/(?<=[,;:])\s+/)){
+    if (cur && (cur + " " + piece).length > max){ parts.push(cur); cur = piece; }
+    else cur = (cur + " " + piece).trim();
+  }
+  if (cur) parts.push(cur);
+
+  const final = [];
+  for (const p of parts){
+    if (p.length <= max){ final.push(p); continue; }
+    let c = "";
+    for (const w of p.split(/\s+/)){
+      if (c && (c + " " + w).length > max){ final.push(c); c = w; }
+      else c = (c + " " + w).trim();
+    }
+    if (c) final.push(c);
+  }
+  return final;
+}
+
+function parseScript(script, pronMap){
+  const lines = script.trim().split(/\r?\n/);
+  let title = "narration";
+  if (lines.length && /^\s*title\s*:/i.test(lines[0])){
+    const t = lines[0].slice(lines[0].indexOf(":") + 1).trim();
+    if (t) title = t;
+    lines.shift();
+  }
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "narration";
+  const paragraphs = lines.join("\n")
+    .split(/\n\s*\n/)
+    .map(p => cleanText(p, pronMap))
+    .filter(Boolean);
+  return { title, slug, paragraphs };
+}
+
+/* ---------- audio helpers ---------- */
+
+function silence(sec){ return new Float32Array(Math.round(SR * sec)); }
+
+function concatArrays(arrs){
+  let len = 0;
+  for (const a of arrs) len += a.length;
+  const out = new Float32Array(len);
+  let o = 0;
+  for (const a of arrs){ out.set(a, o); o += a.length; }
+  return out;
+}
+
+function peakOf(arrs){
+  let p = 0;
+  for (const a of arrs) for (let i = 0; i < a.length; i++){
+    const v = Math.abs(a[i]);
+    if (v > p) p = v;
+  }
+  return p;
+}
+
+function encodeWav(samples, sampleRate){
+  const n = samples.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF");  v.setUint32(4, 36 + n * 2, true);  str(8, "WAVE");
+  str(12, "fmt "); v.setUint32(16, 16, true);          v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);                            v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true);               v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);                           str(36, "data");
+  v.setUint32(40, n * 2, true);
+  let off = 44;
+  for (let i = 0; i < n; i++){
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    off += 2;
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function downloadBlob(blob, filename){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+/* ---------- model ---------- */
+
+async function loadModel(dtype, device, onProgress){
+  const key = dtype + "|" + device;
+  if (tts && ttsKey === key) return tts;
+  onProgress("Loading library…");
+  const KokoroTTS = await getKokoro();
+  onProgress("Loading model…");
+  const opts = {
+    dtype, device,
+    progress_callback: (p) => {
+      if (p && p.status === "progress" && p.progress){
+        onProgress(`Downloading model… ${Math.round(p.progress)}%`);
+      }
+    }
+  };
+  try {
+    tts = await KokoroTTS.from_pretrained(MODEL, opts);
+  } catch (err){
+    if (device !== "webgpu") throw err;
+    console.warn("WebGPU failed, retrying with WASM", err);
+    onProgress("WebGPU failed, switching to WASM…");
+    tts = await KokoroTTS.from_pretrained(MODEL, { ...opts, dtype: "q8", device: "wasm" });
+  }
+  ttsKey = key;
+  return tts;
+}
+
+/* ---------- main ---------- */
+
+async function generate(){
+  const voice     = $("voice").value;
+  const speed     = parseFloat($("speed").value) || 1;
+  const paraPause = parseFloat($("paraPause").value) || 0;
+  const sentPause = parseFloat($("sentPause").value) || 0;
+  const preview   = $("preview").checked;
+  const autoDl    = $("autoDl").checked;
+  const pronMap   = parsePron($("pron").value);
+
+  const { title, slug, paragraphs } = parseScript($("script").value, pronMap);
+  if (!paragraphs.length){
+    setStatus("Your script is empty. Paste it and try again.", "err");
+    return;
+  }
+  const work = preview ? paragraphs.slice(0, 1) : paragraphs;
+  currentSlug = slug;
+
+  setStatus(`Preparing… ${work.length} paragraph(s), voice ${voice}`);
+  setBar(0);
+
+  for (const u of currentUrls) URL.revokeObjectURL(u);
+  currentUrls = []; currentZipBlob = null;
+  $("results").innerHTML = "";
+  $("resultsCard").style.display = "none";
+
+  // Load model. "auto" uses WASM because it works on nearly every phone.
+  let model;
+  try {
+    const want = $("device").value;
+    const device = want === "webgpu" ? "webgpu" : "wasm";
+    const dtype = $("quality").value === "fp32" ? "fp32" : "q8";
+    model = await loadModel(dtype, device, (msg) => setStatus(msg));
+  } catch (err){
+    console.error(err);
+    setStatus("Model failed to load: " + (err && err.message ? err.message : err), "err");
+    return;
+  }
+
+  setStatus("Generating audio…");
+  const paragraphClips = [];
+  try {
+    for (let pi = 0; pi < work.length; pi++){
+      if (cancelRequested) throw new Error("Cancelled");
+      const sentences = splitSentences(work[pi]).flatMap(s => wrapLong(s));
+      const pieces = [];
+
+      for (let si = 0; si < sentences.length; si++){
+        if (cancelRequested) throw new Error("Cancelled");
+        const audio = await model.generate(sentences[si], { voice, speed });
+        const samples = audio.audio instanceof Float32Array ? audio.audio : new Float32Array(audio.audio);
+        pieces.push(samples);
+        pieces.push(silence(sentPause));
+        setStatus(`Paragraph ${pi + 1}/${work.length}, sentence ${si + 1}/${sentences.length}`);
+        await new Promise(r => setTimeout(r, 0));   // let the screen update
+      }
+      if (pieces.length) pieces.pop();              // no trailing pause
+      if (pieces.length) paragraphClips.push(concatArrays(pieces));
+      setBar(((pi + 1) / work.length) * 90);
+    }
+  } catch (err){
+    if (err.message === "Cancelled") setStatus("Cancelled.", "err");
+    else { console.error(err); setStatus("Generation failed: " + err.message, "err"); }
+    return;
+  }
+
+  if (!paragraphClips.length){
+    setStatus("Nothing was generated. Check your script text.", "err");
+    return;
+  }
+
+  // one shared gain keeps clip loudness consistent
+  const peak = peakOf(paragraphClips);
+  const gain = peak > 0 ? 0.95 / peak : 1;
+  for (const c of paragraphClips) for (let i = 0; i < c.length; i++) c[i] *= gain;
+
+  const gap = silence(paraPause);
+  const fullParts = [];
+  for (let i = 0; i < paragraphClips.length; i++){
+    fullParts.push(paragraphClips[i]);
+    if (i < paragraphClips.length - 1) fullParts.push(gap);
+  }
+  const full = concatArrays(fullParts);
+
+  setStatus("Encoding WAV files…");
+  const results = paragraphClips.map((c, i) => ({
+    name: `${slug}_part_${String(i + 1).padStart(2, "0")}.wav`,
+    blob: encodeWav(c, SR)
+  }));
+  results.push({ name: `${slug}_FULL.wav`, blob: encodeWav(full, SR), isFull: true });
+
+  // ZIP is a bonus: if its library fails to load, the clips still work
+  try {
+    setStatus("Building ZIP…");
+    const JSZip = await getJSZip();
+    const zip = new JSZip();
+    for (const r of results) zip.file(r.name, r.blob);
+    currentZipBlob = await zip.generateAsync({ type: "blob" });
+  } catch (err){
+    console.warn("ZIP failed", err);
+    currentZipBlob = null;
+  }
+  setBar(100);
+
+  const host = $("results");
+  host.innerHTML = "";
+  for (const r of results){
+    const url = URL.createObjectURL(r.blob);
+    currentUrls.push(url);
+    const el = document.createElement("div");
+    el.className = "item" + (r.isFull ? " full" : "");
+    const nm = document.createElement("span");
+    nm.className = "name"; nm.textContent = r.name;
+    const au = document.createElement("audio");
+    au.controls = true; au.src = url;
+    const a = document.createElement("a");
+    a.href = url; a.download = r.name; a.textContent = "download";
+    el.append(nm, au, a);
+    host.appendChild(el);
+  }
+  $("resultsCard").style.display = "block";
+  $("zipBtn").style.display = currentZipBlob ? "" : "none";
+  $("totalInfo").textContent =
+    `${results.length - 1} clip(s), full narration ${(full.length / SR).toFixed(1)}s. ${title}`;
+  setStatus(`Done. ${results.length - 1} clip(s), total ${(full.length / SR).toFixed(1)} seconds.`, "ok");
+
+  if (autoDl && currentZipBlob) downloadBlob(currentZipBlob, `${slug}_voiceover.zip`);
+}
+
+/* ---------- ui helpers ---------- */
+
+function setStatus(msg, cls){
+  const el = $("status");
+  el.textContent = msg;
+  el.className = "status" + (cls ? " " + cls : "");
+}
+function setBar(pct){ $("bar").style.width = Math.max(0, Math.min(100, pct)) + "%"; }
+
+async function keepAwake(on){
+  try {
+    if (on) wakeLock = await navigator.wakeLock.request("screen");
+    else if (wakeLock){ await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* not supported, ignore */ }
+}
+
+async function run(){
+  $("go").disabled = true;
+  $("cancel").disabled = false;
+  cancelRequested = false;
+  await keepAwake(true);
+  try { await generate(); }
+  catch (err){ console.error(err); setStatus("Error: " + (err && err.message ? err.message : err), "err"); }
+  finally {
+    await keepAwake(false);
+    $("go").disabled = false;
+    $("cancel").disabled = true;
+  }
+}
+
+$("go").addEventListener("click", run);
+$("cancel").addEventListener("click", () => { cancelRequested = true; });
+$("zipBtn").addEventListener("click", () => {
+  if (currentZipBlob) downloadBlob(currentZipBlob, `${currentSlug}_voiceover.zip`);
+});
+</script>
+</body>
+</html>
